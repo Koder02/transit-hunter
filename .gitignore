@@ -4,6 +4,5 @@ __pycache__/
 *.npy
 *.csv
 *.pt
-*.mp4
 *.png
 !docs/*.png
