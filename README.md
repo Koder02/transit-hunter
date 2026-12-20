@@ -4,7 +4,7 @@ Finding exoplanets in Kepler light curves with BLS, phase folding and a 1D CNN, 
 
 **[Try the simulator](https://koder02.github.io/transit-hunter/transit_simulator.html)**
 
-![Simulator](docs/simulator.png)
+![Simulator](/demo.mp4)
 
 ## The idea
 
