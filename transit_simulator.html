@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exoplanet Transit Simulator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d18;
+      --panel: #101827;
+      --panel-2: #131e30;
+      --line: #25334b;
+      --text: #edf3ff;
+      --muted: #9aa9c1;
+      --accent: #6fddff;
+      --gold: #ffd66b;
+      --green: #84e4bd;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background:
+        radial-gradient(ellipse at 18% 0%, rgba(32, 63, 105, .25), transparent 38rem),
+        var(--bg);
+      color: var(--text);
+      font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    .page { width: min(1380px, 100%); margin: 0 auto; padding: 28px clamp(14px, 3vw, 36px) 36px; }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.04em; line-height: 1.1; }
+    header p { color: var(--muted); margin: 8px 0 0; max-width: 700px; }
+    .eyebrow { color: var(--accent); font-size: 11px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 7px; }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+    .visuals { display: grid; gap: 18px; min-width: 0; }
+    .card { border: 1px solid var(--line); background: linear-gradient(145deg, rgba(20, 31, 49, .97), rgba(13, 21, 35, .97)); border-radius: 16px; overflow: hidden; box-shadow: 0 12px 35px rgba(0, 0, 0, .16); }
+    .card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 18px 0; }
+    .card-heading h2 { font-size: 14px; letter-spacing: .01em; margin: 0; }
+    .microcopy, .legend { color: var(--muted); font-size: 11px; }
+    .canvas-wrap { position: relative; width: 100%; }
+    #scene { display: block; width: 100%; height: clamp(280px, 37vw, 430px); }
+    #curve { display: block; width: 100%; height: 260px; }
+    .scene-caption { padding: 0 18px 15px; color: var(--muted); font-size: 11px; }
+    .legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .legend span { display: inline-flex; gap: 6px; align-items: center; }
+    .key { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .key-star { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+    .key-planet { background: #68b7ff; }
+    .key-data { background: var(--accent); }
+    .chart-caption { display: flex; justify-content: space-between; gap: 12px; padding: 0 18px 14px; color: var(--muted); font-size: 11px; }
+
+    aside { display: grid; gap: 14px; }
+    .controls { padding: 18px; }
+    .controls h2 { margin: 0 0 14px; font-size: 15px; }
+    .slider-control { margin: 0 0 17px; }
+    .slider-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+    label { font-size: 12px; font-weight: 650; }
+    output { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; }
+    input[type="range"] { width: 100%; margin: 3px 0 0; accent-color: var(--accent); cursor: pointer; }
+    .hint { margin: 4px 0 0; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 4px; }
+    button { font: inherit; color: var(--text); border: 1px solid #34445e; border-radius: 9px; padding: 9px 11px; background: #18243a; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+    button:hover { background: #223451; border-color: #577092; }
+    button:active { transform: translateY(1px); }
+    button.primary { color: #07101a; background: var(--accent); border-color: var(--accent); font-weight: 750; }
+    button.primary:hover { background: #a0eaff; }
+    .presets { padding: 16px 18px 18px; }
+    .presets h2 { margin: 0 0 10px; font-size: 13px; }
+    .preset-buttons { display: grid; grid-template-columns: 1fr; gap: 7px; }
+    .preset-buttons button { text-align: left; padding: 8px 10px; font-size: 12px; }
+    .preset-buttons button span { color: var(--muted); font-size: 10px; float: right; }
+    .fold-control { padding: 15px 18px; display: flex; gap: 12px; align-items: flex-start; }
+    .fold-control input { margin: 3px 0 0; accent-color: var(--accent); flex: 0 0 auto; }
+    .fold-control label { cursor: pointer; }
+    .fold-control strong { display: block; font-size: 12px; }
+    .fold-control small { display: block; color: var(--muted); font-size: 10px; font-weight: 400; margin-top: 2px; }
+    .readouts { padding: 16px 18px; }
+    .readouts h2 { font-size: 13px; margin: 0 0 10px; }
+    .metric { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(75, 96, 128, .28); font-size: 11px; }
+    .metric span { color: var(--muted); }
+    .metric strong { font-variant-numeric: tabular-nums; }
+    .status { margin-top: 9px; padding: 10px 11px; border-radius: 9px; color: #d7edff; background: rgba(57, 110, 148, .17); border: 1px solid rgba(111, 221, 255, .16); font-size: 11px; }
+    .formula { color: var(--muted); font-size: 10px; margin: 10px 0 0; }
+    .formula strong { color: var(--gold); font-weight: 650; }
+    footer { color: #71819a; text-align: center; font-size: 10px; padding: 18px 0 0; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; }
+      .card-heading { padding-left: 14px; padding-right: 14px; }
+      #curve { height: 240px; }
+    }
+    @media (max-width: 720px) {
+      .page { padding-top: 20px; }
+      header { display: block; }
+      .layout { grid-template-columns: 1fr; }
+      aside { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .controls { grid-column: 1 / -1; }
+      .presets, .readouts { min-height: 100%; }
+      #scene { height: 320px; }
+    }
+    @media (max-width: 480px) {
+      aside { grid-template-columns: 1fr; }
+      .controls { grid-column: auto; }
+      .presets, .readouts { min-height: auto; }
+      .card-heading { align-items: flex-start; flex-direction: column; }
+      #curve { height: 220px; }
+      .chart-caption { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <div class="eyebrow">Exoplanet discovery lab</div>
+        <h1>How a transit reveals a planet</h1>
+        <p>Watch a planet cross its star. The tiny loss of starlight reveals the planet's size—and only happens when its orbit lines up with our view.</p>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="visuals" aria-label="Animated transit and light curve">
+        <section class="card">
+          <div class="card-heading">
+            <h2>Orbit view <span class="microcopy">· observer looking from below</span></h2>
+            <span class="microcopy" id="scenePhase">One orbit in motion</span>
+          </div>
+          <div class="canvas-wrap"><canvas id="scene" aria-label="Animated star and orbiting planet"></canvas></div>
+          <div class="scene-caption">The orbit is shown in perspective. A planet crossing the star's face is drawn in front; a planet on the far side disappears behind it.</div>
+        </section>
+
+        <section class="card">
+          <div class="card-heading">
+            <h2 id="curveTitle">Live light curve</h2>
+            <div class="legend"><span><i class="key key-star"></i>star brightness</span><span><i class="key key-data"></i>measured light</span></div>
+          </div>
+          <canvas id="curve" aria-label="Chart of star brightness over time"></canvas>
+          <div class="chart-caption"><span id="chartModeNote">A dip appears during a transit.</span><span id="curveAxisHint">Time →</span></div>
+        </section>
+      </section>
+
+      <aside aria-label="Simulator controls and information">
+        <section class="card controls">
+          <h2>Adjust the system</h2>
+          <div class="slider-control">
+            <div class="slider-top"><label for="radius">Planet size (Rₚ/R★)</label><output id="radiusValue" for="radius">0.050</output></div>
+            <input id="radius" type="range" min="0.01" max="0.20" step="0.0001" value="0.05" title="The planet-to-star radius ratio. Transit depth is approximately this value squared.">
+            <p class="hint">A larger planet blocks more of the star. The drawn planet is enlarged so it stays visible.</p>
+          </div>
+          <div class="slider-control">
+            <div class="slider-top"><label for="period">Orbital period / speed</label><output id="periodValue" for="period">8.0 days</output></div>
+            <input id="period" type="range" min="1" max="30" step="0.1" value="8" title="Shorter orbital periods make the planet complete each orbit more quickly.">
+            <p class="hint">Shorter periods mean a faster orbit. Animation time is compressed.</p>
+          </div>
+          <div class="slider-control">
+            <div class="slider-top"><label for="inclination">Orbit inclination</label><output id="inclinationValue" for="inclination">88°</output></div>
+            <input id="inclination" type="range" min="60" max="90" step="0.1" value="88" title="90 degrees is edge-on; lower inclinations make the planet pass farther from the star.">
+            <p class="hint">90° is edge-on. Lower angles can make the planet miss the star.</p>
+          </div>
+          <div class="slider-control">
+            <div class="slider-top"><label for="noise">Measurement noise</label><output id="noiseValue" for="noise">0.20%</output></div>
+            <input id="noise" type="range" min="0" max="1" step="0.01" value="0.2" title="Random scatter added to each measured brightness sample.">
+            <p class="hint">Noise scatters the measurements and can hide a small planet's dip.</p>
+          </div>
+          <div class="button-row">
+            <button type="button" class="primary" id="playButton">Pause</button>
+            <button type="button" id="resetButton">Reset</button>
+          </div>
+        </section>
+
+        <section class="card presets">
+          <h2>Try a planet</h2>
+          <div class="preset-buttons">
+            <button type="button" data-preset="earth">Earth-like <span>small</span></button>
+            <button type="button" data-preset="jupiter">Jupiter-like <span>large</span></button>
+            <button type="button" data-preset="kepler">Kepler-10b <span>Rₚ/R★ ≈ 0.0072</span></button>
+          </div>
+          <p class="hint">The size slider starts at 0.01; Kepler-10b's preset uses its smaller measured ratio of 0.0072.</p>
+        </section>
+
+        <label class="card fold-control" for="foldToggle">
+          <input id="foldToggle" type="checkbox">
+          <span><strong>Fold the light curve</strong><small>Stack measurements by orbital phase to reveal repeating transits.</small></span>
+        </label>
+
+        <section class="card readouts">
+          <h2>What the light tells us</h2>
+          <div class="metric"><span>Current brightness</span><strong id="brightnessReadout">100.00%</strong></div>
+          <div class="metric"><span>Expected transit depth</span><strong id="depthReadout">0.25%</strong></div>
+          <div class="metric"><span>Orbital period</span><strong id="periodReadout">8.0 days</strong></div>
+          <div class="status" id="statusReadout" aria-live="polite">Planet is behind the star: no dip.</div>
+          <p class="formula">For a central transit: <strong>ΔF/F ≈ (Rₚ/R★)²</strong>. A small planet blocks only a small fraction of the star.</p>
+        </section>
+      </aside>
+    </div>
+    <footer>Illustrative model: circular orbit, uniform stellar disk for the overlap calculation, and configurable measurement noise.</footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // Simulation state and canvas setup
+      const sceneCanvas = document.getElementById("scene");
+      const curveCanvas = document.getElementById("curve");
+      const scene = sceneCanvas.getContext("2d");
+      const curve = curveCanvas.getContext("2d");
+      const controls = {
+        radius: document.getElementById("radius"),
+        period: document.getElementById("period"),
+        inclination: document.getElementById("inclination"),
+        noise: document.getElementById("noise")
+      };
+      const outputs = {
+        radius: document.getElementById("radiusValue"),
+        period: document.getElementById("periodValue"),
+        inclination: document.getElementById("inclinationValue"),
+        noise: document.getElementById("noiseValue")
+      };
+      const starfield = [];
+      const history = [];
+      let simTime = 0;
+      let lastFrame = 0;
+      let sampleAccumulator = 0;
+      let running = true;
+      let folded = false;
+      let currentBrightness = 1;
+      let currentFront = false;
+      let currentTransit = false;
+      let noiseSeed = 74921;
+      const starRadiusRatio = 2.55;
+      const sampleInterval = 0.035;
+
+      function resizeCanvas(canvas, context) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.round(rect.width * dpr));
+        canvas.height = Math.max(1, Math.round(rect.height * dpr));
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { width: rect.width, height: rect.height };
+      }
+
+      let sceneSize = { width: 0, height: 0 };
+      let curveSize = { width: 0, height: 0 };
+      function resizeAll() {
+        sceneSize = resizeCanvas(sceneCanvas, scene);
+        curveSize = resizeCanvas(curveCanvas, curve);
+        makeStarfield();
+        drawScene();
+        drawCurve();
+      }
+
+      // Physics: exact overlap of two circles and projected circular orbit
+      function circleOverlap(r1, r2, distance) {
+        if (distance >= r1 + r2) return 0;
+        if (distance <= Math.abs(r1 - r2)) return Math.PI * Math.min(r1, r2) ** 2;
+        const a1 = Math.acos(Math.max(-1, Math.min(1, (distance * distance + r1 * r1 - r2 * r2) / (2 * distance * r1))));
+        const a2 = Math.acos(Math.max(-1, Math.min(1, (distance * distance + r2 * r2 - r1 * r1) / (2 * distance * r2))));
+        const triangle = 0.5 * Math.sqrt(Math.max(0,
+          (-distance + r1 + r2) * (distance + r1 - r2) *
+          (distance - r1 + r2) * (distance + r1 + r2)));
+        return r1 * r1 * a1 + r2 * r2 * a2 - triangle;
+      }
+
+      function getOrbitState(time) {
+        const period = Number(controls.period.value);
+        const angle = (time / period) * Math.PI * 2;
+        const inclination = Number(controls.inclination.value) * Math.PI / 180;
+        const orbitRadius = starRadiusRatio;
+        const x = orbitRadius * Math.sin(angle);
+        const y = orbitRadius * Math.cos(inclination) * Math.cos(angle);
+        const front = Math.cos(angle) > 0;
+        const distance = Math.hypot(x, y);
+        const planetRadius = Number(controls.radius.value);
+        const overlap = front ? circleOverlap(1, planetRadius, distance) : 0;
+        const brightness = 1 - overlap / Math.PI;
+        return { angle, x, y, front, distance, brightness, overlap, planetRadius };
+      }
+
+      function getNoiseSample() {
+        noiseSeed = (noiseSeed * 1664525 + 1013904223) >>> 0;
+        const first = (noiseSeed + 1) / 4294967297;
+        noiseSeed = (noiseSeed * 1664525 + 1013904223) >>> 0;
+        const second = (noiseSeed + 1) / 4294967297;
+        return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * second);
+      }
+
+      function observedBrightness(brightness) {
+        return brightness + getNoiseSample() * Number(controls.noise.value) * 0.01;
+      }
+
+      // Scene drawing: subtle starfield, perspective orbit, star limb darkening, and depth ordering
+      function makeStarfield() {
+        starfield.length = 0;
+        let seed = 31621;
+        const random = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        const count = Math.floor(sceneSize.width * sceneSize.height / 3900);
+        for (let i = 0; i < count; i++) {
+          starfield.push({ x: random() * sceneSize.width, y: random() * sceneSize.height, r: 0.35 + random() * 1.1, a: 0.15 + random() * 0.5 });
+        }
+      }
+
+      function drawStar(cx, cy, radius) {
+        scene.save();
+        scene.shadowColor = "rgba(255, 190, 75, .8)";
+        scene.shadowBlur = radius * 0.5;
+        const glow = scene.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius * 1.55);
+        glow.addColorStop(0, "rgba(255, 205, 97, .16)");
+        glow.addColorStop(1, "rgba(255, 186, 72, 0)");
+        scene.fillStyle = glow;
+        scene.beginPath();
+        scene.arc(cx, cy, radius * 1.55, 0, Math.PI * 2);
+        scene.fill();
+        scene.shadowBlur = 0;
+        const disk = scene.createRadialGradient(cx - radius * 0.24, cy - radius * 0.28, radius * 0.06, cx, cy, radius);
+        disk.addColorStop(0, "#fff5bd");
+        disk.addColorStop(0.58, "#ffe47c");
+        disk.addColorStop(0.84, "#f7b742");
+        disk.addColorStop(1, "#bd6c2d");
+        scene.fillStyle = disk;
+        scene.beginPath();
+        scene.arc(cx, cy, radius, 0, Math.PI * 2);
+        scene.fill();
+        scene.restore();
+      }
+
+      function drawPlanet(x, y, radius) {
+        scene.save();
+        scene.shadowColor = "rgba(88, 178, 255, .55)";
+        scene.shadowBlur = radius * 0.7;
+        const planet = scene.createRadialGradient(x - radius * 0.35, y - radius * 0.4, radius * 0.08, x, y, radius);
+        planet.addColorStop(0, "#b8e4ff");
+        planet.addColorStop(0.4, "#579bd9");
+        planet.addColorStop(1, "#172d56");
+        scene.fillStyle = planet;
+        scene.beginPath();
+        scene.arc(x, y, radius, 0, Math.PI * 2);
+        scene.fill();
+        scene.restore();
+      }
+
+      function drawScene() {
+        const width = sceneSize.width;
+        const height = sceneSize.height;
+        if (!width || !height) return;
+        scene.clearRect(0, 0, width, height);
+        scene.fillStyle = "#0b1321";
+        scene.fillRect(0, 0, width, height);
+        for (const point of starfield) {
+          scene.fillStyle = `rgba(211, 230, 255, ${point.a})`;
+          scene.beginPath();
+          scene.arc(point.x, point.y, point.r, 0, Math.PI * 2);
+          scene.fill();
+        }
+
+        const cx = width * 0.5;
+        const cy = height * 0.52;
+        const starRadius = Math.min(height * 0.235, width * 0.13, 100);
+        const orbitRadius = starRadius * starRadiusRatio;
+        const inclination = Number(controls.inclination.value) * Math.PI / 180;
+        const orbitY = orbitRadius * Math.cos(inclination);
+        const state = getOrbitState(simTime);
+        const planetX = cx + state.x * starRadius;
+        const planetY = cy + state.y * starRadius;
+        const visualPlanetRadius = Math.max(4, state.planetRadius * starRadius * 4.5);
+
+        scene.save();
+        scene.setLineDash([2, 7]);
+        scene.lineWidth = 1;
+        scene.strokeStyle = "rgba(132, 166, 207, .38)";
+        scene.beginPath();
+        scene.ellipse(cx, cy, orbitRadius, Math.max(2, Math.abs(orbitY)), 0, 0, Math.PI * 2);
+        scene.stroke();
+        scene.restore();
+
+        if (!state.front) drawPlanet(planetX, planetY, visualPlanetRadius);
+        drawStar(cx, cy, starRadius);
+        if (state.front) drawPlanet(planetX, planetY, visualPlanetRadius);
+
+        scene.fillStyle = "rgba(207, 220, 241, .82)";
+        scene.font = "11px system-ui, sans-serif";
+        scene.textAlign = "left";
+        scene.fillText("observer", 18, height - 19);
+        scene.strokeStyle = "rgba(207, 220, 241, .55)";
+        scene.lineWidth = 1;
+        scene.beginPath();
+        scene.moveTo(18, height - 31);
+        scene.lineTo(18, height - 40);
+        scene.lineTo(15, height - 35);
+        scene.moveTo(18, height - 40);
+        scene.lineTo(21, height - 35);
+        scene.stroke();
+
+        currentBrightness = state.brightness;
+        currentFront = state.front;
+        currentTransit = state.front && state.overlap > 0;
+        updateReadouts(state);
+      }
+
+      // Light curve: scrolling time series and phase-folded transit stack
+      function drawCurve() {
+        const width = curveSize.width;
+        const height = curveSize.height;
+        if (!width || !height) return;
+        curve.clearRect(0, 0, width, height);
+        curve.fillStyle = "#0c1422";
+        curve.fillRect(0, 0, width, height);
+
+        const margin = { left: 49, right: 16, top: 18, bottom: 34 };
+        const plotWidth = width - margin.left - margin.right;
+        const plotHeight = height - margin.top - margin.bottom;
+        const yMin = 0.95;
+        const yMax = 1.02;
+        const xMin = folded ? -0.5 : Math.max(0, simTime - Number(controls.period.value) * 2);
+        const xMax = folded ? 0.5 : Math.max(Number(controls.period.value) * 2, simTime);
+        const xPixel = value => margin.left + ((value - xMin) / (xMax - xMin || 1)) * plotWidth;
+        const yPixel = value => margin.top + (1 - (value - yMin) / (yMax - yMin)) * plotHeight;
+
+        curve.font = "10px system-ui, sans-serif";
+        curve.textAlign = "right";
+        curve.textBaseline = "middle";
+        for (const value of [0.96, 0.98, 1.00, 1.02]) {
+          const y = yPixel(value);
+          curve.strokeStyle = "rgba(135, 157, 189, .16)";
+          curve.lineWidth = 1;
+          curve.beginPath();
+          curve.moveTo(margin.left, y);
+          curve.lineTo(width - margin.right, y);
+          curve.stroke();
+          curve.fillStyle = "#93a4bd";
+          curve.fillText(`${(value * 100).toFixed(0)}%`, margin.left - 8, y);
+        }
+
+        curve.save();
+        curve.beginPath();
+        curve.rect(margin.left, margin.top, plotWidth, plotHeight);
+        curve.clip();
+        curve.strokeStyle = "rgba(255, 214, 107, .55)";
+        curve.setLineDash([4, 5]);
+        curve.beginPath();
+        curve.moveTo(margin.left, yPixel(1));
+        curve.lineTo(width - margin.right, yPixel(1));
+        curve.stroke();
+        curve.setLineDash([]);
+
+        if (folded) {
+          const bins = Array.from({ length: 72 }, () => ({ sum: 0, count: 0 }));
+          for (const point of history) {
+            let phase = ((point.time / Number(controls.period.value) + 0.5) % 1 + 1) % 1 - 0.5;
+            const bin = Math.min(bins.length - 1, Math.floor((phase + 0.5) * bins.length));
+            bins[bin].sum += point.value;
+            bins[bin].count++;
+            curve.fillStyle = "rgba(111, 221, 255, .38)";
+            curve.beginPath();
+            curve.arc(xPixel(phase), yPixel(point.value), 1.7, 0, Math.PI * 2);
+            curve.fill();
+          }
+          curve.beginPath();
+          let drawing = false;
+          for (let i = 0; i < bins.length; i++) {
+            if (!bins[i].count) { drawing = false; continue; }
+            const px = xPixel((i + 0.5) / bins.length - 0.5);
+            const py = yPixel(bins[i].sum / bins[i].count);
+            if (!drawing) { curve.moveTo(px, py); drawing = true; }
+            else curve.lineTo(px, py);
+          }
+          curve.strokeStyle = "#71edc0";
+          curve.lineWidth = 2;
+          curve.stroke();
+        } else {
+          const windowStart = simTime - Number(controls.period.value) * 2;
+          const visible = history.filter(point => point.time >= windowStart);
+          for (const point of visible) {
+            const px = xPixel(point.time);
+            const py = yPixel(point.value);
+            curve.fillStyle = "rgba(111, 221, 255, .8)";
+            curve.beginPath();
+            curve.arc(px, py, 1.65, 0, Math.PI * 2);
+            curve.fill();
+          }
+          if (visible.length > 1) {
+            curve.beginPath();
+            visible.forEach((point, index) => {
+              const px = xPixel(point.time);
+              const py = yPixel(point.value);
+              if (index === 0) curve.moveTo(px, py);
+              else curve.lineTo(px, py);
+            });
+            curve.strokeStyle = "rgba(111, 221, 255, .62)";
+            curve.lineWidth = 1;
+            curve.stroke();
+          }
+        }
+        curve.restore();
+
+        curve.fillStyle = "#93a4bd";
+        curve.textAlign = "center";
+        curve.textBaseline = "alphabetic";
+        if (folded) {
+          curve.fillText("Previous orbit", xPixel(-0.25), height - 11);
+          curve.fillText("Transit", xPixel(0), height - 11);
+          curve.fillText("Next orbit", xPixel(0.25), height - 11);
+        } else {
+          curve.fillText("−2 periods", xPixel(Math.max(0, simTime - Number(controls.period.value) * 2)), height - 11);
+          curve.fillText("Now", xPixel(simTime), height - 11);
+        }
+        document.getElementById("curveTitle").textContent = folded ? "Phase-folded light curve" : "Live light curve";
+        document.getElementById("chartModeNote").textContent = folded
+          ? "Each orbit is stacked; the green line is the average in each phase bin."
+          : "A dip appears during a transit.";
+        document.getElementById("curveAxisHint").textContent = folded ? "Orbital phase →" : "Time →";
+      }
+
+      function updateReadouts(state) {
+        const ratio = Number(controls.radius.value);
+        document.getElementById("brightnessReadout").textContent = `${(state.brightness * 100).toFixed(3)}%`;
+        document.getElementById("depthReadout").textContent = `${(ratio * ratio * 100).toFixed(4)}%`;
+        document.getElementById("periodReadout").textContent = `${Number(controls.period.value).toFixed(1)} days`;
+        const status = document.getElementById("statusReadout");
+        const impactParameter = starRadiusRatio * Math.abs(Math.cos(Number(controls.inclination.value) * Math.PI / 180));
+        if (impactParameter >= 1 + ratio) {
+          status.textContent = "Orbit tilted: the planet misses the star, so no transit occurs.";
+        } else if (state.front && state.overlap > 0) {
+          status.textContent = "Planet is in front of the star: brightness dropping.";
+        } else if (state.front) {
+          status.textContent = "Planet is in front of the star, but not crossing its disk.";
+        } else {
+          status.textContent = "Planet is behind the star: no dip.";
+        }
+        document.getElementById("scenePhase").textContent = state.front ? "Near side of orbit" : "Far side of orbit";
+      }
+
+      function updateLabels() {
+        outputs.radius.value = Number(controls.radius.value).toFixed(4);
+        outputs.period.value = `${Number(controls.period.value).toFixed(1)} days`;
+        outputs.inclination.value = `${Number(controls.inclination.value).toFixed(1)}°`;
+        outputs.noise.value = `${Number(controls.noise.value).toFixed(2)}%`;
+      }
+
+      function addSample() {
+        const state = getOrbitState(simTime);
+        history.push({ time: simTime, value: observedBrightness(state.brightness) });
+        if (history.length > 6000) history.shift();
+      }
+
+      // Controls and animation loop
+      Object.values(controls).forEach(input => input.addEventListener("input", () => {
+        if (input === controls.radius || input === controls.period || input === controls.inclination) {
+          history.length = 0;
+          sampleAccumulator = 0;
+        }
+        updateLabels();
+        drawScene();
+        drawCurve();
+      }));
+
+      document.querySelectorAll("[data-preset]").forEach(button => {
+        button.addEventListener("click", () => {
+          const presets = {
+            earth: { radius: 0.0092, period: 10.0, inclination: 89.2 },
+            jupiter: { radius: 0.1005, period: 11.9, inclination: 88.0 },
+            kepler: { radius: 0.0072, period: 2.4, inclination: 89.0 }
+          };
+          const preset = presets[button.dataset.preset];
+          controls.radius.min = "0.0072";
+          controls.radius.value = String(preset.radius);
+          controls.period.value = String(preset.period);
+          controls.inclination.value = String(preset.inclination);
+          history.length = 0;
+          sampleAccumulator = 0;
+          updateLabels();
+          drawScene();
+          drawCurve();
+        });
+      });
+
+      document.getElementById("foldToggle").addEventListener("change", event => {
+        folded = event.target.checked;
+        drawCurve();
+      });
+      document.getElementById("playButton").addEventListener("click", event => {
+        running = !running;
+        event.currentTarget.textContent = running ? "Pause" : "Play";
+        event.currentTarget.setAttribute("aria-label", running ? "Pause simulation" : "Play simulation");
+        lastFrame = 0;
+      });
+      document.getElementById("resetButton").addEventListener("click", () => {
+        simTime = 0;
+        sampleAccumulator = 0;
+        history.length = 0;
+        noiseSeed = 74921;
+        running = true;
+        document.getElementById("playButton").textContent = "Pause";
+        lastFrame = 0;
+        addSample();
+        drawScene();
+        drawCurve();
+      });
+
+      function animate(timestamp) {
+        const elapsed = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.08) : 0;
+        lastFrame = timestamp;
+        if (running) {
+          simTime += elapsed * 0.8;
+          sampleAccumulator += elapsed * 0.8;
+          while (sampleAccumulator >= sampleInterval) {
+            sampleAccumulator -= sampleInterval;
+            addSample();
+          }
+          drawScene();
+          drawCurve();
+        }
+        requestAnimationFrame(animate);
+      }
+
+      updateLabels();
+      addSample();
+      window.addEventListener("resize", resizeAll);
+      resizeAll();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
