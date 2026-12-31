@@ -36,7 +36,6 @@ Jupiter blocks about **1%** of the Sun's light. Earth blocks only **0.008%**. NA
 | | |
 |---|---|
 | 🎮 **Transit simulator** | [Open the live demo](https://koder02.github.io/transit-hunter/transit_simulator.html) |
-| 🎬 **Full video demo** | [Watch on YouTube](https://youtu.be/YOUR-VIDEO-ID) |
 
 The simulator lets you change the planet size, orbit tilt and noise, and fold the light curve to see how stacking many transits reveals a tiny dip.
 
