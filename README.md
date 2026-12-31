@@ -13,7 +13,7 @@
 
 <br>
 
-![Simulator](docs/simulator.png)
+![Simulator](demo.mp4)
 
 *An interactive simulator: watch a planet cross its star and see the light curve dip in real time.*
 
